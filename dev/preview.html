@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>sprite preview</title>
+    <style>
+      body { background: #2b3a2e; color: #fff; font: 12px monospace; margin: 12px; }
+      canvas { image-rendering: pixelated; }
+      .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+      figure { margin: 0; text-align: center; }
+      figcaption { font-size: 10px; opacity: 0.8; }
+    </style>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script type="module">
+      const q = new URLSearchParams(location.search);
+      const what = q.get('what') ?? 'chars';
+      const scale = Number(q.get('scale') ?? 4);
+      const out = document.getElementById('out');
+      const add = (canvas, label, s = scale) => {
+        const f = document.createElement('figure');
+        const c = document.createElement('canvas');
+        c.width = canvas.width * s;
+        c.height = canvas.height * s;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(canvas, 0, 0, c.width, c.height);
+        f.append(c);
+        const cap = document.createElement('figcaption');
+        cap.textContent = label;
+        f.append(cap);
+        return f;
+      };
+      const row = () => {
+        const d = document.createElement('div');
+        d.className = 'row';
+        out.append(d);
+        return d;
+      };
+
+      if (what === 'chars') {
+        const { getSprites } = await import('/src/game/sprites.ts');
+        const sets = [
+          ['mithi', 'mela'], ['mithi', 'beach'], ['mithi', 'campus'], ['mithi', 'saree'], ['mithi', 'bride'], ['mithi', 'home'],
+          ['dip', 'mela'], ['dip', 'beach'], ['dip', 'campus'], ['dip', 'groom'], ['dip', 'home'],
+          ['vendor', 'vendor'], ['guestA', 'guestA'], ['guestB', 'guestB'], ['guestC', 'guestC'],
+        ];
+        for (const [id, outfit] of sets) {
+          const r = row();
+          const s = getSprites(id, outfit);
+          for (const dir of ['down', 'left', 'right', 'up']) {
+            s.frames[dir].forEach((c, i) => r.append(add(c, `${id}/${outfit} ${dir}${i}`)));
+          }
+        }
+      } else if (what === 'portraits') {
+        const { getPortrait } = await import('/src/game/portraits.ts');
+        const sets = [
+          ['mithi', 'mela'], ['mithi', 'beach'], ['mithi', 'campus'], ['mithi', 'saree'], ['mithi', 'bride'], ['mithi', 'home'],
+          ['dip', 'mela'], ['dip', 'beach'], ['dip', 'campus'], ['dip', 'groom'], ['dip', 'home'],
+          ['vendor', 'vendor'], ['guestA', 'guestA'], ['guestB', 'guestB'], ['guestC', 'guestC'],
+        ];
+        const exprs = ['smile', 'happy', 'shy', 'panic', 'love', 'neutral'];
+        for (const [id, outfit] of sets) {
+          const r = row();
+          for (const e of exprs) r.append(add(getPortrait(id, outfit, e), `${id}/${outfit} ${e}`));
+        }
+      } else if (what === 'tiles') {
+        const tiles = await import('/src/game/tiles.ts');
+        for (const name of tiles.previewNames()) {
+          const r = row();
+          const v = tiles.previewGet(name);
+          if (v instanceof HTMLCanvasElement) r.append(add(v, name));
+          else if (Array.isArray(v)) v.forEach((c, i) => r.append(add(c, `${name} ${i}`)));
+        }
+      } else if (what === 'fallback') {
+        const { fallbackArt } = await import('/src/game/fallback.ts');
+        const { PHOTOS } = await import('/src/config.ts');
+        for (const ph of PHOTOS) {
+          const r = row();
+          r.append(add(fallbackArt(ph.fallback), `${ph.id} (${ph.fallback})`, 3));
+        }
+      } else if (what === 'props') {
+        const { getProp, propNames } = await import('/src/game/props/index.ts');
+        await import('/src/game/props/all.ts');
+        const only = q.get('only');
+        const s = Number(q.get('scale') ?? 2);
+        for (const name of propNames()) {
+          if (only && !only.split(',').includes(name)) continue;
+          const r = row();
+          const prop = getProp(name);
+          prop.frames.forEach((c, i) => r.append(add(c, `${name} ${i}`, s)));
+        }
+      }
+    </script>
+  </body>
+</html>
